@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<title>Valentine System</title>
+
+<style>
+body{
+    margin:0;
+    overflow:hidden;
+    font-family:monospace;
+    background:black;
+}
+
+#terminal{
+    color:#00ff88;
+    padding:20px;
+    white-space:pre-wrap;
+}
+
+input{
+    background:black;
+    border:none;
+    color:#00ff88;
+    font-family:monospace;
+    font-size:18px;
+    outline:none;
+}
+
+canvas{
+    display:none;
+}
+
+#finalScreen{
+    display:none;
+    position:absolute;
+    inset:0;
+    background:black;
+    color:white;
+    justify-content:center;
+    align-items:center;
+    flex-direction:column;
+    font-family:monospace;
+    text-align:center;
+}
+</style>
+</head>
+
+<body>
+
+<div id="terminal"></div>
+<canvas id="game"></canvas>
+
+<div id="finalScreen">
+    <h1 style="font-size:50px;">Happy Valentine's Day ❤️</h1>
+    <h2>Eu escolheria você em todas as realidades.</h2>
+</div>
+
+<script>
+
+/* ================= TERMINAL ================= */
+
+const terminal = document.getElementById("terminal");
+
+const lines = [
+"Iniciando sistema...",
+"Verificando compatibilidade emocional...",
+"Resultado: 100% compatível.",
+"Acesso concedido.",
+"",
+"Digite 'start' para continuar."
+];
+
+let l=0,c=0;
+
+function type(){
+    if(l<lines.length){
+        if(c<lines[l].length){
+            terminal.innerHTML+=lines[l][c];
+            c++;
+            setTimeout(type,25);
+        }else{
+            terminal.innerHTML+="\n";
+            l++; c=0;
+            setTimeout(type,200);
+        }
+    } else createInput();
+}
+
+function createInput(){
+    const input=document.createElement("input");
+    terminal.appendChild(input);
+    input.focus();
+
+    input.addEventListener("keydown",e=>{
+        if(e.key==="Enter" && input.value.toLowerCase()==="start"){
+            startGame();
+        }
+    });
+}
+
+type();
+
+/* ================= GAME ================= */
+
+function startGame(){
+
+terminal.style.display="none";
+
+const canvas=document.getElementById("game");
+canvas.style.display="block";
+canvas.width=window.innerWidth;
+canvas.height=window.innerHeight;
+
+const ctx=canvas.getContext("2d");
+
+const gravity=0.6;
+const worldWidth=2000;
+
+let cameraX=0;
+
+const player={
+    x:100,
+    y:400,
+    width:32,
+    height:32,
+    velX:0,
+    velY:0,
+    jumping:false
+};
+
+const platforms=[
+    {x:0,y:500,width:2000,height:100},
+    {x:300,y:400,width:200,height:20},
+    {x:600,y:350,width:200,height:20},
+    {x:900,y:300,width:200,height:20},
+    {x:1200,y:350,width:200,height:20},
+    {x:1500,y:400,width:200,height:20}
+];
+
+const hearts=[
+    {x:350,y:360,collected:false},
+    {x:650,y:310,collected:false},
+    {x:950,y:260,collected:false},
+    {x:1250,y:310,collected:false},
+    {x:1550,y:360,collected:false}
+];
+
+const keys={};
+
+window.addEventListener("keydown",e=>keys[e.code]=true);
+window.addEventListener("keyup",e=>keys[e.code]=false);
+
+function update(){
+
+    if(keys["ArrowRight"]) player.velX=5;
+    else if(keys["ArrowLeft"]) player.velX=-5;
+    else player.velX=0;
+
+    if(keys["Space"] && !player.jumping){
+        player.velY=-12;
+        player.jumping=true;
+    }
+
+    player.velY+=gravity;
+
+    player.x+=player.velX;
+    player.y+=player.velY;
+
+    platforms.forEach(p=>{
+        if(player.x < p.x+p.width &&
+           player.x+player.width > p.x &&
+           player.y < p.y+p.height &&
+           player.y+player.height > p.y){
+
+            if(player.velY>0){
+                player.y=p.y-player.height;
+                player.velY=0;
+                player.jumping=false;
+            }
+        }
+    });
+
+    hearts.forEach(h=>{
+        if(!h.collected &&
+           player.x < h.x+20 &&
+           player.x+player.width > h.x &&
+           player.y < h.y+20 &&
+           player.y+player.height > h.y){
+            h.collected=true;
+        }
+    });
+
+    cameraX=player.x - canvas.width/2;
+    if(cameraX<0) cameraX=0;
+    if(cameraX>worldWidth-canvas.width)
+        cameraX=worldWidth-canvas.width;
+
+    if(hearts.every(h=>h.collected)){
+        endGame();
+    }
+}
+
+function drawHeart(x,y,size){
+    ctx.fillStyle="red";
+    ctx.beginPath();
+    ctx.moveTo(x,y);
+    ctx.bezierCurveTo(x,y-10,x-15,y-10,x-15,y);
+    ctx.bezierCurveTo(x-15,y+15,x,y+25,x,y+30);
+    ctx.bezierCurveTo(x,y+25,x+15,y+15,x+15,y);
+    ctx.bezierCurveTo(x+15,y-10,x,y-10,x,y);
+    ctx.fill();
+}
+
+function draw(){
+
+    // céu degradê
+    const gradient=ctx.createLinearGradient(0,0,0,canvas.height);
+    gradient.addColorStop(0,"#1a1c3b");
+    gradient.addColorStop(1,"#000000");
+    ctx.fillStyle=gradient;
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    ctx.save();
+    ctx.translate(-cameraX,0);
+
+    // lua
+    ctx.fillStyle="white";
+    ctx.beginPath();
+    ctx.arc(1800,120,50,0,Math.PI*2);
+    ctx.fill();
+
+    // plataformas
+    ctx.fillStyle="#444";
+    platforms.forEach(p=>{
+        ctx.fillRect(p.x,p.y,p.width,p.height);
+    });
+
+    // jogador
+    ctx.fillStyle="#00ff88";
+    ctx.fillRect(player.x,player.y,player.width,player.height);
+
+    ctx.fillStyle="black";
+    ctx.fillRect(player.x+8,player.y+10,4,4);
+    ctx.fillRect(player.x+20,player.y+10,4,4);
+
+    // corações
+    hearts.forEach(h=>{
+        if(!h.collected)
+            drawHeart(h.x,h.y,20);
+    });
+
+    ctx.restore();
+
+    ctx.fillStyle="white";
+    ctx.font="18px monospace";
+    ctx.fillText("Use ← → e ESPAÇO para pular",20,30);
+}
+
+function loop(){
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+loop();
+
+}
+
+/* ================= FINAL ================= */
+
+function endGame(){
+
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+let size=10;
+
+function animateHeart(){
+    ctx.fillStyle="black";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    ctx.fillStyle="red";
+    ctx.beginPath();
+    ctx.moveTo(canvas.width/2,canvas.height/2);
+    ctx.bezierCurveTo(canvas.width/2,canvas.height/2-size,
+        canvas.width/2-size,canvas.height/2-size,
+        canvas.width/2-size,canvas.height/2);
+    ctx.bezierCurveTo(canvas.width/2-size,
+        canvas.height/2+size,
+        canvas.width/2,
+        canvas.height/2+size*1.5,
+        canvas.width/2,
+        canvas.height/2+size*2);
+    ctx.bezierCurveTo(canvas.width/2,
+        canvas.height/2+size*1.5,
+        canvas.width/2+size,
+        canvas.height/2+size,
+        canvas.width/2+size,
+        canvas.height/2);
+    ctx.bezierCurveTo(canvas.width/2+size,
+        canvas.height/2-size,
+        canvas.width/2,
+        canvas.height/2-size,
+        canvas.width/2,
+        canvas.height/2);
+    ctx.fill();
+
+    size+=5;
+
+    if(size<300){
+        requestAnimationFrame(animateHeart);
+    } else {
+        canvas.style.display="none";
+        document.getElementById("finalScreen").style.display="flex";
+    }
+}
+
+animateHeart();
+}
+
+</script>
+</body>
+</html>
